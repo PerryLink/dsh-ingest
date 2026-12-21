@@ -1,0 +1,139 @@
+import { defineTool } from '@deepseek-ai/dsh-tools'
+import type { Context } from '@deepseek-ai/cordis'
+import {
+  DEFAULT_DOC_INGEST_CONFIG,
+  type ApprovalGate,
+  type DocIngestConfig,
+} from './contracts.js'
+import { DocIngestRegistry } from './core.js'
+import { clampSummaryToBudget } from './guards.js'
+
+export * from './contracts.js'
+export * from './core.js'
+export * from './guards.js'
+
+export const name = 'dsh-ingest'
+export const inject = {
+  required: ['tools'] as const,
+  optional: ['approval'] as const,
+}
+
+export interface DocIngestContext extends Context {
+  provide?: (serviceName: string, service: unknown) => void
+  effect?: (fn: () => (() => void) | void) => void
+  approval?: ApprovalGate
+}
+
+const text = (value: string) => [{ type: 'text' as const, text: clampSummaryToBudget(value) }]
+
+export function createTools(registry: DocIngestRegistry, approval?: ApprovalGate) {
+  const docProbe = defineTool({
+    name: 'doc_probe',
+    description: 'Probe a PDF or image locally to detect page count, encryption, scanned status, and recommended OCR/text provider.',
+    parameters: {
+      filePath: { type: 'string', required: true },
+    },
+    output: {
+      schema: { type: 'object', additionalProperties: true },
+      render: (_args, value: { format: string; pages: number; isScanned: boolean; recommendedProvider: string }) =>
+        text(`format=${value.format}, pages=${value.pages}, scanned=${value.isScanned}, provider=${value.recommendedProvider}`),
+    },
+    async execute(args) {
+      return registry.probe(args.filePath)
+    },
+  })
+
+  const docIngest = defineTool({
+    name: 'doc_ingest',
+    description: 'Ingest a document by page range into cached Markdown + table JSON. Defaults to local-only; cloud VLM/OCR requires explicit approval. Returns <=8 KB summary.',
+    parameters: {
+      filePath: { type: 'string', required: true },
+      pageRange: { type: 'array', items: { type: 'number' } },
+      preferredProvider: { type: 'string' },
+      allowCloudEgress: { type: 'boolean' },
+      preMasked: { type: 'boolean' },
+    },
+    output: {
+      schema: { type: 'object', additionalProperties: true },
+      render: (_args, value: { summary: string }) => text(value.summary),
+    },
+    async execute(args) {
+      const range = Array.isArray(args.pageRange) && args.pageRange.length === 2
+        ? [args.pageRange[0], args.pageRange[1]] as [number, number]
+        : undefined
+      const res = await registry.ingest(
+        {
+          filePath: args.filePath,
+          pageRange: range,
+          preferredProvider: args.preferredProvider,
+          allowCloudEgress: args.allowCloudEgress,
+          preMasked: args.preMasked,
+        },
+        approval,
+      )
+      return {
+        sha256: res.sha256,
+        providerId: res.providerId,
+        pageCount: res.pages.length,
+        outputDir: res.outputDir,
+        indexPath: res.indexPath,
+        summary: res.summary,
+      }
+    },
+  })
+
+  const docListProviders = defineTool({
+    name: 'doc_list_providers',
+    description: 'List registered local and cloud document ingestion providers along with availability and egress domains.',
+    parameters: {},
+    output: {
+      schema: { type: 'object', additionalProperties: true },
+      render: (_args, value: { providers: Array<{ id: string; isLocal: boolean; available: boolean }> }) =>
+        text(value.providers.map((p) => `${p.id} (${p.isLocal ? 'local' : 'cloud'}, ${p.available ? 'ready' : 'unavailable'})`).join('; ')),
+    },
+    async execute() {
+      return { providers: await registry.listProviders() }
+    },
+  })
+
+  const docExtractImages = defineTool({
+    name: 'doc_extract_images',
+    description: 'Slice and export document page figures into local cache directory with manifest metadata.',
+    parameters: {
+      filePath: { type: 'string', required: true },
+      pages: { type: 'array', items: { type: 'number' } },
+    },
+    output: {
+      schema: { type: 'object', additionalProperties: true },
+      render: (_args, value: { outputDir: string; extractedCount: number }) =>
+        text(`Extracted ${value.extractedCount} image(s) -> ${value.outputDir}`),
+    },
+    async execute(args) {
+      return registry.extractImages(args.filePath, args.pages)
+    },
+  })
+
+  return [docProbe, docIngest, docListProviders, docExtractImages]
+}
+
+export async function apply(
+  ctx: DocIngestContext,
+  rawConfig: Partial<DocIngestConfig> = {},
+): Promise<DocIngestRegistry> {
+  const config: DocIngestConfig = { ...DEFAULT_DOC_INGEST_CONFIG, ...rawConfig }
+  const registry = new DocIngestRegistry(config)
+  if (!config.enabled) return registry
+
+  ctx.provide?.('perrylinkDocIngest', registry)
+  const registerAll = () => {
+    for (const tool of createTools(registry, ctx.approval)) {
+      ctx.tools.register(tool)
+    }
+  }
+  if (typeof ctx.effect === 'function') {
+    ctx.effect(() => { registerAll() })
+  } else {
+    registerAll()
+  }
+  return registry
+}

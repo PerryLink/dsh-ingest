@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Document Ingest",
+    "description": "Unified PDF/OCR ingestion provider seam with local-first routing, realpath guards, and explicit cloud egress approval."
+  }
+}

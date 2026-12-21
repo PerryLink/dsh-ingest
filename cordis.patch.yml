@@ -1,0 +1,8 @@
+- insert:
+    - id: perrylink-doc-ingest
+      name: 'dsh-ingest'
+      config:
+        enabled: true
+        allowCloudEgress: false
+        maxPages: 500
+        maxSummaryBytes: 8192

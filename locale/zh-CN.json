@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "文档摄取与 OCR 统一层",
+    "description": "扫描件/PDF 探测与多后端 OCR 统一 Provider 层，本地优先零外联，云端 VLM/OCR 强制审批与 8KB 摘要落盘。"
+  }
+}
