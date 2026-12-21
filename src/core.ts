@@ -94,7 +94,7 @@ export class LocalOcrCliProvider implements DocumentIngestProvider {
 
 function extractBasicPdfText(latin1Content: string): string {
   const chunks: string[] = []
-  const regex = /\(([^()]{1,2000})\)\s*Tj/g
+  const regex = /\(([^()]*)\)\s*Tj/g
   let match: RegExpExecArray | null
   while ((match = regex.exec(latin1Content)) !== null) {
     chunks.push(match[1].replace(/\\([()\\])/g, '$1'))

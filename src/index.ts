@@ -1,4 +1,4 @@
-import { defineTool } from '@deepseek-ai/dsh-tools'
+import { defineTool as baseDefineTool, type InferArgs, type ParameterSchemaSpec, type ToolDefinition, type ValueSchemaSpec } from '@deepseek-ai/dsh-tools'
 import type { Context } from '@deepseek-ai/cordis'
 import {
   DEFAULT_DOC_INGEST_CONFIG,
@@ -12,6 +12,18 @@ export * from './contracts.js'
 export * from './core.js'
 export * from './guards.js'
 
+type TextBlock = { type: 'text'; text: string }
+
+function defineTool<S extends ParameterSchemaSpec, R>(options: {
+  name: string
+  description: string
+  parameters: S
+  output: { schema: ValueSchemaSpec; render: (args: InferArgs<S>, value: any) => TextBlock[] }
+  execute: (args: InferArgs<S>, exec?: any) => Promise<R>
+}): ToolDefinition {
+  return baseDefineTool(options as never)
+}
+
 export const name = 'dsh-ingest'
 export const inject = {
   required: ['tools'] as const,
@@ -19,8 +31,6 @@ export const inject = {
 }
 
 export interface DocIngestContext extends Context {
-  provide?: (serviceName: string, service: unknown) => void
-  effect?: (fn: () => (() => void) | void) => void
   approval?: ApprovalGate
 }
 
@@ -131,7 +141,7 @@ export async function apply(
     }
   }
   if (typeof ctx.effect === 'function') {
-    ctx.effect(() => { registerAll() })
+    ctx.effect(() => { registerAll(); return () => {} })
   } else {
     registerAll()
   }

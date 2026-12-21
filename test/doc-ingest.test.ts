@@ -3,9 +3,9 @@ import assert from 'node:assert/strict'
 import { mkdtemp, rm, writeFile } from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
-import { DocIngestRegistry } from '../src/core.ts'
-import { apply } from '../src/index.ts'
-import type { DocumentIngestProvider } from '../src/contracts.ts'
+import { DocIngestRegistry } from '../lib/core.js'
+import { apply } from '../lib/index.js'
+import type { DocumentIngestProvider } from '../lib/contracts.js'
 
 test('text-layer PDF probes accurately and routes to local-text-layer with <=8KB summary', async (t) => {
   const dir = await mkdtemp(path.join(os.tmpdir(), 'dsh-ingest-'))
