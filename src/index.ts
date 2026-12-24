@@ -25,10 +25,7 @@ function defineTool<S extends ParameterSchemaSpec, R>(options: {
 }
 
 export const name = 'dsh-ingest'
-export const inject = {
-  required: ['tools'] as const,
-  optional: ['approval'] as const,
-}
+export const inject = ['tools'] as const
 
 export interface DocIngestContext extends Context {
   approval?: ApprovalGate
@@ -129,14 +126,14 @@ export function createTools(registry: DocIngestRegistry, approval?: ApprovalGate
 export async function apply(
   ctx: DocIngestContext,
   rawConfig: Partial<DocIngestConfig> = {},
-): Promise<DocIngestRegistry> {
+): Promise<void> {
   const config: DocIngestConfig = { ...DEFAULT_DOC_INGEST_CONFIG, ...rawConfig }
   const registry = new DocIngestRegistry(config)
-  if (!config.enabled) return registry
+  if (!config.enabled) return
 
   ctx.provide?.('perrylinkDocIngest', registry)
   const registerAll = () => {
-    for (const tool of createTools(registry, ctx.approval)) {
+    for (const tool of createTools(registry, ctx.get('approval'))) {
       ctx.tools.register(tool)
     }
   }
@@ -145,5 +142,4 @@ export async function apply(
   } else {
     registerAll()
   }
-  return registry
 }

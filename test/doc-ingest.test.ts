@@ -71,7 +71,7 @@ test('realpath blocks path traversal outside configured inputRoots (Windows-safe
 
 test('apply registers exactly 4 tools', async () => {
   const registered: Array<{ name: string }> = []
-  await apply({ tools: { register: (t: { name: string }) => registered.push(t) } } as never)
+  await apply({ get: () => undefined, tools: { register: (t: { name: string }) => registered.push(t) } } as never)
   assert.deepEqual(
     registered.map((t) => t.name),
     ['doc_probe', 'doc_ingest', 'doc_list_providers', 'doc_extract_images'],
