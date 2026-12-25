@@ -7,7 +7,7 @@
 **面向 DeepSeek Harness 的文档摄取与 OCR 统一 Provider 底座：本地探测 PDF/图片、桥接本机 OCR CLI、落盘缓存全文，并对所有云端 OCR/VLM 出境强制执行 Fail-Closed 审批。**
 
 <!-- automd:compat -->
-DSH `>=0.3.0-rc.4 <0.4.0-0` · Node `>=24.9.0 <25` · Apache-2.0 · 零运行时依赖
+DSH `>=0.3.0-rc.4 <0.5.0-0` · Node `>=24.9.0 <25` · Apache-2.0 · 零运行时依赖
 <!-- /automd:compat -->
 
 ## 简介
@@ -68,9 +68,9 @@ dsh plugin install dsh-ingest
 
 ## 兼容性
 
-- **DeepSeek Harness**：`>=0.3.0-rc.4 <0.4.0-0`
+- **DeepSeek Harness**：`>=0.3.0-rc.4 <0.5.0-0`
 - **Node.js**：`>=24.9.0 <25`
-- **对等依赖**：`@deepseek-ai/cordis ^4.2.1`、`@deepseek-ai/dsh-tools >=0.3.0-rc.4 <0.4.0-0`
+- **对等依赖**：`@deepseek-ai/cordis ^4.2.1`、`@deepseek-ai/dsh-tools >=0.3.0-rc.4 <0.5.0-0`
 - **运行时依赖**：无（零依赖）
 
 ## 扩展与进阶
