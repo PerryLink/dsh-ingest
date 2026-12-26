@@ -12,14 +12,14 @@ DSH `>=0.4.0-alpha.1 <0.5.0-0` · Node `>=24.9.0 <25` · Apache-2.0 · 零运行
 
 ## 简介
 
-`dsh-ingest`（Cordis Row ID：`perrylink-doc-ingest`，服务名：`perrylinkDocIngest`）为 DeepSeek Harness 提供统一的文档探测与 OCR 路由层。插件优先在本地零外联探测 PDF/图片页数、加密状态与扫描属性，调用本地文本层解析或本机已安装的 OCR CLI（RapidOCR / Tesseract / MinerU），将完整结果缓存至 `$DSH_HOME/dsh-ingest/cache/<sha256>/`，并向模型仅返回 `<=8 KB` 的精简摘要与索引路径。
+`dsh-ingest`（服务名：`perrylinkDocIngest`）为 DeepSeek Harness 提供统一的文档探测与 OCR 路由层。插件优先在本地零外联探测 PDF/图片页数、加密状态与扫描属性，调用本地文本层解析或本机已安装的 OCR CLI（RapidOCR / Tesseract / MinerU），将完整结果缓存至 `$DSH_HOME/dsh-ingest/cache/<sha256>/`，并向模型仅返回 `<=8 KB` 的精简摘要与索引路径。
 
 ## 快速上手
 
 安装插件并在 Profile 中引入 `cordis.patch.yml`：
 
 ```bash
-dsh plugin install dsh-ingest
+dsh plugin --profile <name> add dsh-ingest
 ```
 
 ```yaml
@@ -33,7 +33,9 @@ dsh plugin install dsh-ingest
         maxSummaryBytes: 8192
 ```
 
-先用 `doc_probe` 探测文档属性，用 `doc_list_providers` 查看可用本地引擎，再用 `doc_ingest` 按页范围解析并缓存结果，或用 `doc_extract_images` 导出插图清单。
+先用 `doc_list_providers` 查看可用本地引擎，用 `doc_probe` 探测文档属性，再用 `doc_ingest` 按页范围解析并缓存结果，或用 `doc_extract_images` 导出插图清单（例如直接发送：“运行 `doc_list_providers` 并用 `doc_probe` 检查 `./sample.pdf` 是否有文本层”）。
+
+> **扫描件提示**：含文本层的 PDF 开箱即可本地解析；纯扫描件需本机已安装 RapidOCR、Tesseract 或 MinerU，除非显式开启 `allowCloudEgress: true` 并人工审批云端出境。
 
 ## 核心能力
 
@@ -70,7 +72,7 @@ dsh plugin install dsh-ingest
 
 - **DeepSeek Harness**：`>=0.4.0-alpha.1 <0.5.0-0`
 - **Node.js**：`>=24.9.0 <25`
-- **对等依赖**：`@deepseek-ai/cordis ^4.2.1`、`@deepseek-ai/dsh-tools >=0.3.0-rc.4 <0.4.0-0`
+- **对等依赖**：`@deepseek-ai/cordis ^4.2.1`、`@deepseek-ai/dsh-tools >=0.3.0-rc.4 <0.4.0-0 || >=0.4.0-alpha.1 <0.5.0-0`
 - **运行时依赖**：无（零依赖）
 
 ## 扩展与进阶

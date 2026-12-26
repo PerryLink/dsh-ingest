@@ -12,14 +12,14 @@ DSH `>=0.4.0-alpha.1 <0.5.0-0` · Node `>=24.9.0 <25` · Apache-2.0 · Zero runt
 
 ## Overview
 
-`dsh-ingest` (Cordis Row ID: `perrylink-doc-ingest`, service `perrylinkDocIngest`) provides a unified document-probing and OCR routing layer for DeepSeek Harness. It inspects PDFs and images for page counts, encryption, and scanned pages, prioritizes zero-egress local text-layer parsers or locally installed OCR CLIs (RapidOCR, Tesseract, MinerU), caches full outputs under `$DSH_HOME/dsh-ingest/cache/<sha256>/`, and returns a bounded `<=8 KB` summary and index path to the model.
+`dsh-ingest` (service `perrylinkDocIngest`) provides a unified document-probing and OCR routing layer for DeepSeek Harness. It inspects PDFs and images for page counts, encryption, and scanned pages, prioritizes zero-egress local text-layer parsers or locally installed OCR CLIs (RapidOCR, Tesseract, MinerU), caches full outputs under `$DSH_HOME/dsh-ingest/cache/<sha256>/`, and returns a bounded `<=8 KB` summary and index path to the model.
 
 ## Quick Start
 
 Install the plugin and add its profile patch (`cordis.patch.yml`):
 
 ```bash
-dsh plugin install dsh-ingest
+dsh plugin --profile <name> add dsh-ingest
 ```
 
 ```yaml
@@ -33,7 +33,9 @@ dsh plugin install dsh-ingest
         maxSummaryBytes: 8192
 ```
 
-Run `doc_probe` to inspect a file, `doc_list_providers` to check local OCR backends, `doc_ingest` to parse a page range into the local cache, and `doc_extract_images` to export an embedded image manifest.
+Run `doc_list_providers` to check local OCR backends, `doc_probe` to inspect a file, `doc_ingest` to parse a page range into the local cache, and `doc_extract_images` to export an embedded image manifest — for example, ask in chat: *"Run `doc_list_providers` and `doc_probe` on `./sample.pdf` to check whether it has a text layer."*
+
+> **Scanned-PDF note**: Text-layer PDFs parse locally with zero extra setup; scanned PDFs require a locally installed OCR CLI (RapidOCR, Tesseract, or MinerU) unless you explicitly set `allowCloudEgress: true` and approve egress.
 
 ## Core Capabilities
 
@@ -70,7 +72,7 @@ Configurable options include `enabled` (`true`), `allowCloudEgress` (`false`), `
 
 - **DeepSeek Harness**: `>=0.4.0-alpha.1 <0.5.0-0`
 - **Node.js**: `>=24.9.0 <25`
-- **Peer dependencies**: `@deepseek-ai/cordis ^4.2.1`, `@deepseek-ai/dsh-tools >=0.3.0-rc.4 <0.4.0-0`
+- **Peer dependencies**: `@deepseek-ai/cordis ^4.2.1`, `@deepseek-ai/dsh-tools >=0.3.0-rc.4 <0.4.0-0 || >=0.4.0-alpha.1 <0.5.0-0`
 - **Runtime dependencies**: None (zero dependencies)
 
 ## Extensions & Advanced Usage

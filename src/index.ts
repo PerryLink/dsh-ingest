@@ -7,6 +7,7 @@ import {
 } from './contracts.js'
 import { DocIngestRegistry } from './core.js'
 import { clampSummaryToBudget } from './guards.js'
+import { toStructuredSetupHint } from './internal/setup-hint.js'
 
 export * from './contracts.js'
 export * from './core.js'
@@ -95,11 +96,27 @@ export function createTools(registry: DocIngestRegistry, approval?: ApprovalGate
     parameters: {},
     output: {
       schema: { type: 'object', additionalProperties: true },
-      render: (_args, value: { providers: Array<{ id: string; isLocal: boolean; available: boolean }> }) =>
-        text(value.providers.map((p) => `${p.id} (${p.isLocal ? 'local' : 'cloud'}, ${p.available ? 'ready' : 'unavailable'})`).join('; ')),
+      render: (_args, value: { providers: Array<{ id: string; isLocal: boolean; available: boolean }>; setupHint?: { summary: string; nextAction: string } }) => {
+        const base = value.providers.map((p) => `${p.id} (${p.isLocal ? 'local' : 'cloud'}, ${p.available ? 'ready' : 'unavailable'})`).join('; ')
+        if (value.setupHint) {
+          return text(`${base ? `${base} | ` : ''}${value.setupHint.summary} | ${value.setupHint.nextAction}`)
+        }
+        return text(base)
+      },
     },
     async execute() {
-      return { providers: await registry.listProviders() }
+      const providers = await registry.listProviders()
+      if (!providers.some((p) => p.available)) {
+        return {
+          providers,
+          setupHint: toStructuredSetupHint({
+            code: 'E_INGEST_NO_PROVIDER_READY',
+            summary: '当前没有可用的本地或云端文档解析引擎',
+            nextAction: '纯文本 PDF 可直接使用内置本地解析；若需扫描件 OCR，请启用本地 OCR 或在显式授权后配置云端 VLM 提供商',
+          }),
+        }
+      }
+      return { providers }
     },
   })
 
