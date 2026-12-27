@@ -149,13 +149,18 @@ export async function apply(
   if (!config.enabled) return
 
   ctx.provide?.('perrylinkDocIngest', registry)
-  const registerAll = () => {
+  const registerAll = (): (() => void) => {
+    const disposers: Array<() => void> = []
     for (const tool of createTools(registry, ctx.get('approval'))) {
-      ctx.tools.register(tool)
+      const dispose = ctx.tools.register(tool)
+      if (typeof dispose === 'function') disposers.push(dispose)
+    }
+    return () => {
+      for (const dispose of disposers.reverse()) dispose()
     }
   }
   if (typeof ctx.effect === 'function') {
-    ctx.effect(() => { registerAll(); return () => {} })
+    ctx.effect(registerAll, 'dsh-ingest: tools')
   } else {
     registerAll()
   }

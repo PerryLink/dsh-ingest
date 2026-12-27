@@ -1,22 +1,29 @@
 # dsh-ingest
 
+[简体中文](README.md) · [English](README-en.md)
+
 [![License](https://img.shields.io/badge/license-Apache%202.0-blue.svg)](LICENSE) [![DSH plugin](https://img.shields.io/badge/dsh--plugin-✅-green)](https://github.com/topics/dsh-plugin)
 
-English | [简体中文](README-zh.md)
+[English](README.md) | 简体中文
 
-**Unified document ingestion and OCR provider seam for DeepSeek Harness — probes PDFs/images, delegates local text-layer and OCR CLIs, caches results on disk, and enforces Fail-Closed egress approval before any cloud OCR/VLM call.**
+**面向 DeepSeek Harness 的文档摄取与 OCR 统一 Provider 底座：本地探测 PDF/图片、桥接本机 OCR CLI、落盘缓存全文，并对所有云端 OCR/VLM 出境强制执行 Fail-Closed 审批。**
 
 <!-- automd:compat -->
-DSH `>=0.4.0-alpha.1 <0.5.0-0` · Node `>=24.9.0 <25` · Apache-2.0 · Zero runtime dependencies
+DSH `>=0.4.0-rc.1 <0.5.0-0` · Node `>=24.9.0 <25` · Apache-2.0 · 零运行时依赖
 <!-- /automd:compat -->
 
-## Overview
 
-`dsh-ingest` (service `perrylinkDocIngest`) provides a unified document-probing and OCR routing layer for DeepSeek Harness. It inspects PDFs and images for page counts, encryption, and scanned pages, prioritizes zero-egress local text-layer parsers or locally installed OCR CLIs (RapidOCR, Tesseract, MinerU), caches full outputs under `$DSH_HOME/dsh-ingest/cache/<sha256>/`, and returns a bounded `<=8 KB` summary and index path to the model.
+### 装完后第一句试试
 
-## Quick Start
+> 使用 dsh-ingest 对当前工作区执行一次快速检查并输出结构化摘要。
 
-Install the plugin and add its profile patch (`cordis.patch.yml`):
+## 简介
+
+`dsh-ingest`（服务名：`perrylinkDocIngest`）为 DeepSeek Harness 提供统一的文档探测与 OCR 路由层。插件优先在本地零外联探测 PDF/图片页数、加密状态与扫描属性，调用本地文本层解析或本机已安装的 OCR CLI（RapidOCR / Tesseract / MinerU），将完整结果缓存至 `$DSH_HOME/dsh-ingest/cache/<sha256>/`，并向模型仅返回 `<=8 KB` 的精简摘要与索引路径。
+
+## 快速上手
+
+安装插件并在 Profile 中引入 `cordis.patch.yml`：
 
 ```bash
 dsh plugin --profile <name> add dsh-ingest
@@ -33,76 +40,81 @@ dsh plugin --profile <name> add dsh-ingest
         maxSummaryBytes: 8192
 ```
 
-Run `doc_list_providers` to check local OCR backends, `doc_probe` to inspect a file, `doc_ingest` to parse a page range into the local cache, and `doc_extract_images` to export an embedded image manifest — for example, ask in chat: *"Run `doc_list_providers` and `doc_probe` on `./sample.pdf` to check whether it has a text layer."*
+先用 `doc_list_providers` 查看可用本地引擎，用 `doc_probe` 探测文档属性，再用 `doc_ingest` 按页范围解析并缓存结果，或用 `doc_extract_images` 导出插图清单（例如直接发送：“运行 `doc_list_providers` 并用 `doc_probe` 检查 `./sample.pdf` 是否有文本层”）。
 
-> **Scanned-PDF note**: Text-layer PDFs parse locally with zero extra setup; scanned PDFs require a locally installed OCR CLI (RapidOCR, Tesseract, or MinerU) unless you explicitly set `allowCloudEgress: true` and approve egress.
+> **扫描件提示**：含文本层的 PDF 开箱即可本地解析；纯扫描件需本机已安装 RapidOCR、Tesseract 或 MinerU，除非显式开启 `allowCloudEgress: true` 并人工审批云端出境。
 
-## Core Capabilities
 
-- **Document probing (`doc_probe`)**: Reports PDF/image page count, encryption state, scanned-page detection, and the recommended provider before ingestion.
-- **Local-first ingestion & caching (`doc_ingest`)**: Parses text-layer tables locally or bridges local OCR CLIs (RapidOCR / Tesseract / MinerU), caching full extracted text under `$DSH_HOME/dsh-ingest/cache/<sha256>/` while capping model-facing summaries at `<=8 KB`.
-- **Fail-Closed cloud egress gate**: Defaults to `allowCloudEgress: false`; invoking any non-local OCR/VLM provider triggers Fail-Closed `ctx.approval` displaying file name, page count, destination domain, and whether `dsh-mask` pre-redaction was applied.
-- **Path-traversal & Windows-safe guards**: Normalizes every input path with `fs.realpath` and verifies containment within `inputRoots` with Windows drive-letter case handling.
+### 从 DSH Desktop 市场安装
 
-## How It Works
+所有 PerryLink 插件均可在 DSH Desktop 内置市场中浏览：**市场 → 来源 → 添加来源 → 粘贴** `https://perrylink-dsh-catalog.perrylink.workers.dev/catalog-source.json` **→ 选中**。安装仍需通过市场的 npm 身份校验与你的确认。
 
-`doc_probe` inspects file headers and page layers to classify documents as text-layer or scanned without sending data off-machine. `doc_ingest` routes the requested page range to the selected local parser or CLI (or requests explicit `ctx.approval` if a cloud provider is opted into), writes complete structured outputs to `$DSH_HOME/dsh-ingest/cache/<sha256>/`, and returns a compact index plus `<= maxSummaryBytes` summary.
+## 核心能力
 
-## Commands, Tools & UI
+- **文档属性探测（`doc_probe`）**：识别 PDF/图片页数、是否加密、是否为扫描件并给出推荐 Provider。
+- **本地优先摄取与落盘缓存（`doc_ingest`）**：优先本地解析文本层表格或桥接本机 OCR CLI（RapidOCR / Tesseract / MinerU），全文写入 `$DSH_HOME/dsh-ingest/cache/<sha256>/`，模型侧摘要严格裁剪至 `<=8 KB`。
+- **Fail-Closed 云端出境门禁**：`allowCloudEgress` 默认为 `false`；调用任何云端 VLM/OCR 前强制弹出 `ctx.approval`，展示文件名、页数、目标域名及 `dsh-mask` 预脱敏状态。
+- **路径穿越与 Windows 兼容防护**：全部输入路径经 `fs.realpath` 规范化并校验位于 `inputRoots` 内，兼容 Windows 盘符大小写。
 
-| Tool | Purpose | Key Output |
+## 工作原理
+
+`doc_probe` 在本地分析文件结构以区分文本型与扫描型文档；`doc_ingest` 按页范围调度本地解析器或 OCR CLI（若显式开启云端 Provider 则先过 `ctx.approval`），将完整结构化结果写入 `$DSH_HOME/dsh-ingest/cache/<sha256>/`，仅把索引路径与 `<= maxSummaryBytes` 摘要返回给上下文。
+
+## 命令、工具与界面
+
+| 工具 | 用途 | 核心输出 |
 |---|---|---|
-| `doc_probe` | Inspect PDF/image page count, encryption, scan state, and provider fit | Structured probe report + recommended provider |
-| `doc_ingest` | Parse a page range and cache full output locally | Cache index path + bounded `<=8 KB` summary |
-| `doc_list_providers` | List local and cloud OCR/VLM providers | Provider availability + egress domains |
-| `doc_extract_images` | Export embedded document illustrations to local cache | Image manifest + local cache paths |
+| `doc_probe` | 探测 PDF/图片页数、加密状态、扫描属性与推荐引擎 | 结构化探测报告 + 推荐 Provider |
+| `doc_ingest` | 按页范围解析文档并缓存全文至本地 | 缓存索引路径 + `<=8 KB` 摘要 |
+| `doc_list_providers` | 列出本地与云端 OCR/VLM Provider | 可用状态 + 数据出境域名 |
+| `doc_extract_images` | 导出文档插图清单至本地缓存目录 | 插图清单与本地路径 |
 
-## Configuration
+## 配置
 
-Configurable options include `enabled` (`true`), `allowCloudEgress` (`false`), `maxPages` (`500`), and `maxSummaryBytes` (`8192`). See [docs/configuration.md](docs/configuration.md) for the complete schema.
+支持 `enabled`（`true`）、`allowCloudEgress`（`false`）、`maxPages`（`500`）与 `maxSummaryBytes`（`8192`）。完整配置说明见 [docs/configuration.md](docs/configuration.md)。
 
-## Security Boundaries, Permissions & Known Limitations
+## 安全边界、权限与已知限制
 
-- **Zero bundled heavy runtimes**: Ships zero runtime dependencies and no `postinstall` scripts; does not bundle ONNX or Python runtimes.
-- **Fail-Closed cloud egress**: `allowCloudEgress` defaults to `false`; cloud calls require explicit `ctx.approval` showing file name, page count, target domain, and `dsh-mask` status.
-- **Realpath confinement**: All file paths are canonicalized via `fs.realpath` against configured `inputRoots`.
-- **Page & summary ceilings**: Single ingestion jobs are bounded by `maxPages` (`500`) and model-facing summaries by `maxSummaryBytes` (`8192`).
+- **零重型捆绑**：无运行时依赖、无 `postinstall` 脚本，不捆绑百兆级 ONNX 或 Python 运行时。
+- **云端出境默认关闭**：`allowCloudEgress` 默认为 `false`，开启后每次云端调用仍须经 Fail-Closed `ctx.approval` 展示文件名、页数、目标域名及脱敏状态。
+- **路径隔离**：所有输入路径均通过 `fs.realpath` 约束在 `inputRoots` 范围内。
+- **页数与上下文预算**：单次摄取上限 `maxPages`（`500`），模型摘要上限 `maxSummaryBytes`（`8192`）。
 
-## Compatibility
+## 兼容性
 
-- **DeepSeek Harness**: `>=0.4.0-alpha.1 <0.5.0-0`
-- **Node.js**: `>=24.9.0 <25`
-- **Peer dependencies**: `@deepseek-ai/cordis ^4.2.1`, `@deepseek-ai/dsh-tools >=0.3.0-rc.4 <0.4.0-0 || >=0.4.0-alpha.1 <0.5.0-0`
-- **Runtime dependencies**: None (zero dependencies)
+- **DeepSeek Harness**：`>=0.4.0-rc.1 <0.5.0-0`
+- **Node.js**：`>=24.9.0 <25`
+- **对等依赖**：`@deepseek-ai/cordis ^4.2.1`、`@deepseek-ai/dsh-tools >=0.3.0-rc.4 <0.4.0-0 || >=0.4.0-alpha.1 <0.5.0-0`
+- **运行时依赖**：无（零依赖）
 
-## Extensions & Advanced Usage
+## 扩展与进阶
 
-- **Pair with `dsh-mask`**: Pre-redact sensitive PII before approving any optional cloud VLM/OCR provider call.
-- **Service seam (`perrylinkDocIngest`)**: Downstream domain plugins can consume `perrylinkDocIngest` directly instead of bundling separate PDF parsers.
+- **搭配 `dsh-mask`**：如需启用云端 OCR/VLM，可先经 `dsh-mask` 预脱敏敏感字段再审批出境。
+- **共享服务层（`perrylinkDocIngest`）**：下游行业插件可直接消费 `perrylinkDocIngest` 服务，避免重复打包 PDF 解析依赖。
 
 ## FAQ
 
-**Does `dsh-ingest` install Python or ONNX models during `npm install`?**
-No. It has zero runtime dependencies and zero `postinstall` scripts, bridging local OCR CLIs (RapidOCR, Tesseract, MinerU) you already have installed.
+**安装 `dsh-ingest` 会自动下载 Python 或 ONNX 模型吗？**
+不会。插件零依赖、无 `postinstall`，直接桥接本机已安装的 RapidOCR、Tesseract 或 MinerU CLI。
 
-**Will my PDFs ever be uploaded to a cloud OCR service silently?**
-No. `allowCloudEgress` defaults to `false`, and even when enabled, every non-local call requires Fail-Closed `ctx.approval` showing the target domain and page count.
+**文档会在未经同意的情况下上传到云端 OCR 吗？**
+不会。`allowCloudEgress` 默认为 `false`；即使开启，每次云端调用也必须通过 Fail-Closed `ctx.approval` 明确确认。
 
-**Where is the full extracted text stored?**
-Full outputs are cached locally under `$DSH_HOME/dsh-ingest/cache/<sha256>/`, while the model receives only a bounded `<=8 KB` summary and index path.
+**完整解析结果保存在哪里？**
+落盘在 `$DSH_HOME/dsh-ingest/cache/<sha256>/`，模型仅接收 `<=8 KB` 摘要与索引路径。
 
-## Ecosystem & Interoperability
+## 生态与互操作
 
-`dsh-ingest` (`perrylink-doc-ingest`) is a Wave 1 platform foundation alongside `dsh-keyseam` and `dsh-browserbox`, providing the shared `perrylinkDocIngest` service across the PerryLink family. Browse the full catalog in [docs/family.md](docs/family.md).
+`dsh-ingest`（`perrylink-doc-ingest`）与 `dsh-keyseam`、`dsh-browserbox` 共同构成 PerryLink Wave 1 平台底座，为全家桶提供 `perrylinkDocIngest` 统一文档摄取服务。完整插件家族见 [docs/family.md](docs/family.md)。
 
-## Development & License
+## 开发与许可证
 
 ```bash
 pnpm install
 pnpm run check
 ```
 
-Licensed under the [Apache-2.0](LICENSE) license.
+基于 [Apache-2.0](LICENSE) 许可证开源。
 
 <!-- automd:footer -->
 <!-- /automd:footer -->
