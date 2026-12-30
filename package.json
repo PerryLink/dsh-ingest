@@ -34,6 +34,9 @@
       "patch": "./cordis.patch.yml"
     },
     "capabilities": [
+      "tools:register",
+      "fs:read",
+      "fs:write",
       "service:perrylinkDocIngest",
       "tools:doc_probe",
       "tools:doc_ingest",
@@ -67,12 +70,13 @@
     "compatibility": {
       "dshVersions": [
         "0.3.0-rc.4",
-        "0.4.0-alpha.1"
+        "0.4.0-alpha.1",
+        "0.4.1-alpha.1"
       ]
     }
   },
   "engines": {
-    "node": ">=24.9.0 <25 || >=26.13.1",
+    "node": "^24.22.3 || >=26.13.1",
     "dsh": ">=0.3.0-rc.4 <0.4.0-0 || >=0.4.0-alpha.1 <0.5.0-0"
   },
   "packageManager": "pnpm@11.28.5",
@@ -107,7 +111,7 @@
     "access": "public"
   },
   "peerDependencies": {
-    "@deepseek-ai/cordis": "^4.2.1 || ~4.2.2-alpha.3",
+    "@deepseek-ai/cordis": "^4.2.1 || ~4.2.2-alpha.3 || ^4.3.0",
     "@deepseek-ai/dsh-tools": ">=0.3.0-rc.4 <0.4.0-0 || >=0.4.0-alpha.1 <0.5.0-0"
   },
   "devDependencies": {

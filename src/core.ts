@@ -219,9 +219,9 @@ export class DocIngestRegistry {
         needsManualReview: p.needsManualReview,
       })),
     }
-    await writeFile(indexPath, JSON.stringify(indexPayload, null, 2), 'utf8')
+    await writeFile(indexPath, JSON.stringify(indexPayload, null, 2), { encoding: 'utf8', mode: 0o600 })
     for (const page of result.pages) {
-      await writeFile(path.join(result.outputDir, `page-${page.page}.md`), page.markdown, 'utf8')
+      await writeFile(path.join(result.outputDir, `page-${page.page}.md`), page.markdown, { encoding: 'utf8', mode: 0o600 })
     }
 
     const rawSummary = [
@@ -245,10 +245,10 @@ export class DocIngestRegistry {
     const buf = await readFile(safePath)
     const digest = sha256Buffer(buf)
     const outDir = path.join(this.#cacheBaseDir, digest, 'images')
-    await mkdir(outDir, { recursive: true })
+    await mkdir(outDir, { recursive: true, mode: 0o700 })
     const manifestPath = path.join(outDir, 'manifest.json')
     const manifest = { source: path.basename(safePath), sha256: digest, requestedPages: pages ?? 'all', images: [] as string[] }
-    await writeFile(manifestPath, JSON.stringify(manifest, null, 2), 'utf8')
+    await writeFile(manifestPath, JSON.stringify(manifest, null, 2), { encoding: 'utf8', mode: 0o600 })
     return { sha256: digest, outputDir: outDir, manifestPath, extractedCount: 0 }
   }
 }

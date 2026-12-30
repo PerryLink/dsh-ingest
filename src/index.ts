@@ -20,6 +20,7 @@ function defineTool<S extends ParameterSchemaSpec, R>(options: {
   description: string
   parameters: S
   output: { schema: ValueSchemaSpec; render: (args: InferArgs<S>, value: any) => TextBlock[] }
+  isConcurrencySafe?: (args: InferArgs<S>) => boolean
   execute: (args: InferArgs<S>, exec?: any) => Promise<R>
 }): ToolDefinition {
   return baseDefineTool(options as never)
@@ -34,6 +35,18 @@ export interface DocIngestContext extends Context {
 
 const text = (value: string) => [{ type: 'text' as const, text: clampSummaryToBudget(value) }]
 
+const SETUP_HINT_SCHEMA: ValueSchemaSpec = {
+  type: 'object',
+  additionalProperties: false,
+  properties: {
+    code: { type: 'string' },
+    summary: { type: 'string' },
+    nextAction: { type: 'string' },
+    yamlSnippet: { type: 'string' },
+    docUrl: { type: 'string' },
+  },
+}
+
 export function createTools(registry: DocIngestRegistry, approval?: ApprovalGate) {
   const docProbe = defineTool({
     name: 'doc_probe',
@@ -41,8 +54,21 @@ export function createTools(registry: DocIngestRegistry, approval?: ApprovalGate
     parameters: {
       filePath: { type: 'string', required: true },
     },
+    isConcurrencySafe: () => true,
     output: {
-      schema: { type: 'object', additionalProperties: true },
+      schema: {
+        type: 'object',
+        additionalProperties: false,
+        properties: {
+          filePath: { type: 'string' },
+          sha256: { type: 'string' },
+          format: { type: 'string' },
+          pages: { type: 'number' },
+          encrypted: { type: 'boolean' },
+          isScanned: { type: 'boolean' },
+          recommendedProvider: { type: 'string' },
+        },
+      },
       render: (_args, value: { format: string; pages: number; isScanned: boolean; recommendedProvider: string }) =>
         text(`format=${value.format}, pages=${value.pages}, scanned=${value.isScanned}, provider=${value.recommendedProvider}`),
     },
@@ -62,7 +88,18 @@ export function createTools(registry: DocIngestRegistry, approval?: ApprovalGate
       preMasked: { type: 'boolean' },
     },
     output: {
-      schema: { type: 'object', additionalProperties: true },
+      schema: {
+        type: 'object',
+        additionalProperties: false,
+        properties: {
+          sha256: { type: 'string' },
+          providerId: { type: 'string' },
+          pageCount: { type: 'number' },
+          outputDir: { type: 'string' },
+          indexPath: { type: 'string' },
+          summary: { type: 'string' },
+        },
+      },
       render: (_args, value: { summary: string }) => text(value.summary),
     },
     async execute(args) {
@@ -94,8 +131,29 @@ export function createTools(registry: DocIngestRegistry, approval?: ApprovalGate
     name: 'doc_list_providers',
     description: 'List registered local and cloud document ingestion providers along with availability and egress domains.',
     parameters: {},
+    isConcurrencySafe: () => true,
     output: {
-      schema: { type: 'object', additionalProperties: true },
+      schema: {
+        type: 'object',
+        additionalProperties: false,
+        properties: {
+          providers: {
+            type: 'array',
+            items: {
+              type: 'object',
+              additionalProperties: false,
+              properties: {
+                id: { type: 'string' },
+                isLocal: { type: 'boolean' },
+                egressDomains: { type: 'array', items: { type: 'string' } },
+                available: { type: 'boolean' },
+                reason: { type: 'string' },
+              },
+            },
+          },
+          setupHint: SETUP_HINT_SCHEMA,
+        },
+      },
       render: (_args, value: { providers: Array<{ id: string; isLocal: boolean; available: boolean }>; setupHint?: { summary: string; nextAction: string } }) => {
         const base = value.providers.map((p) => `${p.id} (${p.isLocal ? 'local' : 'cloud'}, ${p.available ? 'ready' : 'unavailable'})`).join('; ')
         if (value.setupHint) {
@@ -128,7 +186,16 @@ export function createTools(registry: DocIngestRegistry, approval?: ApprovalGate
       pages: { type: 'array', items: { type: 'number' } },
     },
     output: {
-      schema: { type: 'object', additionalProperties: true },
+      schema: {
+        type: 'object',
+        additionalProperties: false,
+        properties: {
+          sha256: { type: 'string' },
+          outputDir: { type: 'string' },
+          manifestPath: { type: 'string' },
+          extractedCount: { type: 'number' },
+        },
+      },
       render: (_args, value: { outputDir: string; extractedCount: number }) =>
         text(`Extracted ${value.extractedCount} image(s) -> ${value.outputDir}`),
     },
@@ -144,6 +211,8 @@ export async function apply(
   ctx: DocIngestContext,
   rawConfig: Partial<DocIngestConfig> = {},
 ): Promise<void> {
+  const fiber = (ctx as { fiber?: { isDisposed?: boolean; signal?: AbortSignal } }).fiber
+  if (fiber?.isDisposed || fiber?.signal?.aborted) return
   const config: DocIngestConfig = { ...DEFAULT_DOC_INGEST_CONFIG, ...rawConfig }
   const registry = new DocIngestRegistry(config)
   if (!config.enabled) return

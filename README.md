@@ -8,13 +8,13 @@
 **面向 DeepSeek Harness 的文档摄取与 OCR 统一 Provider 底座：本地探测 PDF/图片、桥接本机 OCR CLI、落盘缓存全文，并对所有云端 OCR/VLM 出境强制执行 Fail-Closed 审批。**
 
 <!-- automd:compat -->
-DSH `>=0.4.0-rc.1 <0.5.0-0` · Node `>=24.9.0 <25 || >=26.13.1` · Apache-2.0 · 零运行时依赖
+DSH `>=0.4.0-rc.1 <0.5.0-0`（已适配 `0.4.1-alpha.1` PTC 默认模式） · Node `^24.22.3 || >=26.13.1` · Apache-2.0 · 零运行时依赖
 <!-- /automd:compat -->
 
 
 ### 装完后第一句试试
 
-> 使用 dsh-ingest 对当前工作区执行一次快速检查并输出结构化摘要。
+> 运行 `doc_list_providers` 查看可用本地 OCR 引擎，并用 `doc_probe` 检查 `./sample.pdf` 是否包含文本层。
 
 ## 简介
 
@@ -81,9 +81,9 @@ dsh plugin --profile <name> add dsh-ingest
 
 ## 兼容性
 
-- **DeepSeek Harness**：`>=0.4.0-rc.1 <0.5.0-0`
-- **Node.js**：`>=24.9.0 <25 || >=26.13.1`
-- **对等依赖**：`@deepseek-ai/cordis ^4.2.1`、`@deepseek-ai/dsh-tools >=0.3.0-rc.4 <0.4.0-0 || >=0.4.0-alpha.1 <0.5.0-0`
+- **DeepSeek Harness**：`>=0.4.0-rc.1 <0.5.0-0`（已适配 `0.4.1-alpha.1` PTC 默认模式）
+- **Node.js**：`^24.22.3 || >=26.13.1`
+- **对等依赖**：`@deepseek-ai/cordis ^4.2.1`、`@deepseek-ai/dsh-tools >=0.4.0-rc.1 <0.5.0-0`
 - **运行时依赖**：无（零依赖）
 
 ## 扩展与进阶
