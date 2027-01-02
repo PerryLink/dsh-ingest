@@ -1,6 +1,6 @@
 {
   "name": "dsh-ingest",
-  "version": "0.1.2",
+  "version": "0.1.3",
   "description": "Unified document ingestion and OCR provider seam for DeepSeek Harness: probes PDFs/images, delegates text-layer tables to local parsers, bridges local OCR engines, and enforces explicit egress approval before any cloud VLM/OCR call.",
   "type": "module",
   "main": "./lib/index.js",
